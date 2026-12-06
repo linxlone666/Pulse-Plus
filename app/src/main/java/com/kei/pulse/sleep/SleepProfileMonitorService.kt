@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -103,8 +104,8 @@ class SleepProfileMonitorService : Service() {
                 val settings = container.settingsStorage.settings.first()
                 val profileId = settings.sleepProfileId
                 if (!settings.sleepProfileEnabled || profileId == null) return@withLock
-                runCatching { container.repository.applySleepProfile(profileId) }.fold(
-                    onSuccess = { PulseLog.i(TAG, "sleep apply profile=$profileId ok=true") },
+                runCatching { container.repository.applySleepProfile(profileId).getOrThrow() }.fold(
+                    onSuccess = { PulseLog.i(TAG, "sleep apply profile=$profileId verified=${it.verificationPassed}") },
                     onFailure = { PulseLog.e(TAG, "sleep apply profile=$profileId FAILED", it) },
                 )
             }
@@ -112,6 +113,7 @@ class SleepProfileMonitorService : Service() {
     }
 
     private fun restorePreSleepState() {
+        val startedAt = SystemClock.elapsedRealtime()
         serviceScope.launch {
             transitionMutex.withLock {
                 val settings = container.settingsStorage.settings.first()
@@ -124,8 +126,13 @@ class SleepProfileMonitorService : Service() {
                 } else {
                     container.repository.ambientFloors()
                 }
-                runCatching { container.repository.restorePreSleepState(floors) }.fold(
-                    onSuccess = { PulseLog.i(TAG, "wake restore ok=true") },
+                runCatching { container.repository.restorePreSleepState(floors).getOrThrow() }.fold(
+                    onSuccess = { outcome ->
+                        if (outcome != null) {
+                            val elapsedMs = SystemClock.elapsedRealtime() - startedAt
+                            PulseLog.i(TAG, "wake restore verified=${outcome.verificationPassed} elapsedMs=$elapsedMs")
+                        }
+                    },
                     onFailure = { PulseLog.e(TAG, "wake restore FAILED — device may hold the sleep profile", it) },
                 )
             }

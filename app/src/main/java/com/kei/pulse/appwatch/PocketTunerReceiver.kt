@@ -5,8 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import android.util.Log
 import com.kei.pulse.AppContainer
+import com.kei.pulse.data.PulseLog
 import com.kei.pulse.sleep.SleepProfileMonitorService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -68,7 +68,7 @@ class PocketTunerReceiver : BroadcastReceiver() {
             } catch (canceled: CancellationException) {
                 throw canceled
             } catch (error: Exception) {
-                Log.w(TAG, "Could not resume Pulse+ automation", error)
+                PulseLog.e(TAG, "Could not resume Pulse+ automation", error)
             } finally {
                 if (reply) pending.resultCode = result
                 pending.finish()

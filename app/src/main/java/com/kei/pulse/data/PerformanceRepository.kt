@@ -675,17 +675,22 @@ class PerformanceRepository(
     }
 
     /** [floors]: what the wake hand-back must leave pinned (the caller knows whether a game is bound). */
-    suspend fun restorePreSleepState(floors: FloorPlan.Apply): Result<ApplyOutcome> {
+    suspend fun restorePreSleepState(floors: FloorPlan.Apply): Result<ApplyOutcome?> {
+        val restoreValues = profileStorage.sleepRestoreValues.first()
+        if (restoreValues.isEmpty()) return Result.success(null)
         if (!rootCommandRunner.isAvailable) {
             return Result.failure(IllegalStateException("PServer not available"))
         }
-        val policies = detector.detectPolicies()
+        // The sleep apply already discovered the cluster layout. Restore the limits before doing
+        // fresh hardware reads, unless the cached layout is missing a policy from the snapshot.
+        val cached = processCachedPolicies
+        val policies = if (restoreValues.keys.all { id -> cached.any { it.id == id } }) {
+            cached
+        } else {
+            detector.detectPolicies().also { if (it.isNotEmpty()) processCachedPolicies = it }
+        }
         if (policies.isEmpty()) {
             return Result.failure(IllegalStateException("No CPU clusters found"))
-        }
-        val restoreValues = profileStorage.sleepRestoreValues.first()
-        if (restoreValues.isEmpty()) {
-            return Result.failure(IllegalStateException("No sleep restore state"))
         }
         val restoreProfileId = profileStorage.sleepRestoreDisplayProfileId.first()
         val filteredValues = restoreValues.filterKeys { policyId ->
