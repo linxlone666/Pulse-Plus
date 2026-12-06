@@ -184,7 +184,7 @@ fun SettingsScreen(
     ) {
         com.kei.pulse.ui.v2.SettingsDetailHeader(category, onBack = if (wide) null else ({ detailOpen = false }))
 
-        if (category == com.kei.pulse.ui.v2.SettingsCategory.GENERAL) SettingsSection(title = "PULSE") {
+        if (category == com.kei.pulse.ui.v2.SettingsCategory.GENERAL) SettingsSection(title = "Pulse+") {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

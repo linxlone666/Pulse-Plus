@@ -256,7 +256,7 @@ fun AppMark(size: Dp = 56.dp) {
         }
         Image(
             painterResource(R.drawable.ic_pulse_foreground),
-            contentDescription = "PULSE",
+            contentDescription = "Pulse+",
             colorFilter = when {
                 s.eclipse -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
                 s.crimson -> EmberMark
@@ -394,7 +394,7 @@ fun MasterSwitchChip(enabled: Boolean, onChange: (Boolean) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("PULSE", style = if (s.eclipse) labelStyle(14.sp, s.ink, 0.30f).copy(fontWeight = FontWeight.Normal) else labelStyle(12.sp, if (enabled) s.accentBright else s.inkDim, 0.24f))
+        Text("Pulse+", style = if (s.eclipse) labelStyle(14.sp, s.ink, 0.30f).copy(fontWeight = FontWeight.Normal) else labelStyle(12.sp, if (enabled) s.accentBright else s.inkDim, 0.24f))
         PulseSwitch(checked = enabled, onCheckedChange = null)
     }
 }

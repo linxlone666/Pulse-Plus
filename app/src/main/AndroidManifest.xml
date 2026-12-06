@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <permission
+        android:name="app.pocketoverlay.pulse.permission.SWITCH_TUNER"
+        android:protectionLevel="signature" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- A 4-second wake lock at screen-off, only when PULSE was driving the fan: keeps the SoC up while the fan
          is handed back and put to sleep (model/SleepFan). Never held otherwise. -->
@@ -117,6 +120,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <receiver
+            android:name=".appwatch.PocketTunerReceiver"
+            android:exported="true"
+            android:permission="app.pocketoverlay.pulse.permission.SWITCH_TUNER" />
 
         <receiver
             android:name=".boot.BootCompletedReceiver"

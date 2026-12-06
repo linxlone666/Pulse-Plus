@@ -1,3 +1,13 @@
+# Pulse+
+
+Pulse+ is a fork of [PULSE](https://github.com/keiretrogaming/pulse) with support for Pocket+'s background tuner switch.
+
+Open Pulse+ once and configure Quick Access in its settings, including Android's overlay and usage access grants and your controller combo. Then press **R1** from **Pocket+ → Quick Actions → Tools** to switch between Pulse+ and ClusterTune+. Pulse+ resumes its configured services while your game stays onscreen.
+
+Pulse+ installs separately from PULSE and uses its own settings. The handoff requires Pulse+ and Pocket+ builds signed with the same certificate.
+
+## Upstream PULSE
+
 <div align="center">
 
 # P.U.L.S.E.

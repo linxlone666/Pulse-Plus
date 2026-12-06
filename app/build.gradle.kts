@@ -32,7 +32,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.kei.pulse"
+        applicationId = "app.pocketoverlay.pulse"
         minSdk = 31
         targetSdk = 34
         versionCode = 317

@@ -4623,7 +4623,7 @@ class ForegroundAppMonitorService : Service() {
     ) =
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_pulse)
-            .setContentTitle("PULSE")
+            .setContentTitle("Pulse+")
             .setContentText(contentText)
             .setOngoing(true)
             .setShowWhen(false)
