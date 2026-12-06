@@ -22,7 +22,8 @@ class PocketTunerReceiver : BroadcastReceiver() {
             context.stopService(Intent(context, SleepProfileMonitorService::class.java))
             return
         }
-        if (intent.action != ACTION_RESUME) return
+        val openProfiles = intent.action == ACTION_OPEN_PROFILES
+        if (!openProfiles && intent.action != ACTION_RESUME) return
 
         val reply = isOrderedBroadcast
         val pending = goAsync()
@@ -37,6 +38,19 @@ class PocketTunerReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 val hasUsageAccess = ForegroundAppMonitorService.hasUsageAccess(app)
+                val canOpenProfiles = hasUsageAccess && Settings.canDrawOverlays(app)
+                if (openProfiles) {
+                    if (!canOpenProfiles) {
+                        result = Activity.RESULT_FIRST_USER
+                        return@launch
+                    }
+                    if (!settings.quickAccessEnabled) {
+                        container.settingsStorage.persistQuickAccessEnabled(true)
+                    }
+                    ForegroundAppMonitorService.openProfiles(app)
+                    result = Activity.RESULT_OK
+                    return@launch
+                }
 
                 if (WatcherActivation.shouldRun(
                         perAppEnabled = container.perAppConfigStorage.enabled.first(),
@@ -50,9 +64,7 @@ class PocketTunerReceiver : BroadcastReceiver() {
                 if (settings.sleepProfileEnabled) {
                     SleepProfileMonitorService.start(app)
                 }
-                val shortcutConfigured = settings.quickAccessEnabled && !settings.quickAccessCombo.isNullOrBlank() &&
-                    hasUsageAccess && Settings.canDrawOverlays(app)
-                result = if (shortcutConfigured) Activity.RESULT_OK else Activity.RESULT_FIRST_USER
+                result = if (canOpenProfiles) Activity.RESULT_OK else Activity.RESULT_FIRST_USER
             } catch (canceled: CancellationException) {
                 throw canceled
             } catch (error: Exception) {
@@ -67,6 +79,7 @@ class PocketTunerReceiver : BroadcastReceiver() {
     private companion object {
         const val TAG = "PocketTunerReceiver"
         const val ACTION_RESUME = "app.pocketoverlay.pulse.action.RESUME"
+        const val ACTION_OPEN_PROFILES = "app.pocketoverlay.pulse.action.OPEN_PROFILES"
         const val ACTION_PAUSE = "app.pocketoverlay.pulse.action.PAUSE"
     }
 }

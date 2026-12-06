@@ -90,7 +90,7 @@ class QuickAccessOverlay(
     fun updateFpsOptions(options: List<Int>) { if (options.isNotEmpty()) fpsOptionsFlow.value = options }
 
     /** Programmatic open/close/toggle — used by the controller-combo trigger. */
-    fun open() = setExpanded(true, "combo")
+    fun open(trigger: String) = setExpanded(true, trigger)
     fun close() = setExpanded(false, "combo")
     fun toggle() = setExpanded(!expandedFlow.value, "combo")
 

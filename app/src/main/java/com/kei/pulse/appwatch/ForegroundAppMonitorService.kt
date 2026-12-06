@@ -1614,6 +1614,9 @@ class ForegroundAppMonitorService : Service() {
             }
             return START_STICKY
         }
+        if (intent?.action == ACTION_OPEN_PROFILES) {
+            quickAccess.open("pocket-shortcut")
+        }
         if (pollJob?.isActive != true) {
             pollJob = serviceScope.launch { supervisedPollLoop() }
         }
@@ -4719,6 +4722,7 @@ class ForegroundAppMonitorService : Service() {
         // the average; real play (CPU/GPU load ~15-50%) clears it easily.
         private const val MIN_ACTIVE_LOAD_PERCENT = 12
         const val ACTION_TOGGLE_OVERLAY_LOCK = "com.kei.pulse.action.TOGGLE_OVERLAY_LOCK"
+        private const val ACTION_OPEN_PROFILES = "com.kei.pulse.action.OPEN_PROFILES"
 
         /**
          * True while PULSE's own UI is on screen (set by MainActivity onResume/onPause). The OSD must never draw
@@ -4835,6 +4839,11 @@ class ForegroundAppMonitorService : Service() {
                 context.packageName,
             )
             return mode == AppOpsManager.MODE_ALLOWED
+        }
+
+        fun openProfiles(context: Context) {
+            val intent = Intent(context, ForegroundAppMonitorService::class.java).setAction(ACTION_OPEN_PROFILES)
+            ContextCompat.startForegroundService(context, intent)
         }
 
         fun start(context: Context) {
