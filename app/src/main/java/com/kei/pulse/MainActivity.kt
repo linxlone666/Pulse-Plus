@@ -548,6 +548,14 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshPanelOptions()
         usageAccessGranted.value = ForegroundAppMonitorService.hasUsageAccess(this)
         overlayPermissionGranted.value = android.provider.Settings.canDrawOverlays(this)
+        if (usageAccessGranted.value && overlayPermissionGranted.value && !pendingQuickAccessEnable) {
+            lifecycleScope.launch {
+                val settings = container.settingsStorage.settings.first()
+                if (settings.pulseEnabled && settings.quickAccessEnabled) {
+                    ForegroundAppMonitorService.start(this@MainActivity)
+                }
+            }
+        }
         if (pendingPerAppEnable) {
             pendingPerAppEnable = false
             if (ForegroundAppMonitorService.hasUsageAccess(this)) {
