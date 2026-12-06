@@ -191,7 +191,7 @@ class ForegroundAppMonitorService : Service() {
      * [QA_FPS_REFRESH_TICKS] ticks.
      */
     private fun refreshQaFpsOptions() {
-        if (!refreshRateController.isDualInternal) return
+        if (!refreshRateController.isDualInternal && !refreshRateController.refreshManagedByPocketPlus) return
         if (qaFpsRefreshTick++ % QA_FPS_REFRESH_TICKS != 0) return
         quickAccess.updateFpsOptions(
             PerAppConfig.fpsTargetsFor(container.repository.socModel(), refreshRateController.effectivePanelRates()),
@@ -2067,7 +2067,11 @@ class ForegroundAppMonitorService : Service() {
             // prime again with no session left to un-park it — the stranded-cores class (2026-11-14 audit).
             if (autoActive) {
                 whenNoTransition {
-                    if (autoTdpPackage != null) {
+                    val pkg = autoTdpPackage
+                    if (pkg != null) {
+                        if (refreshRateController.pocketPlusRefreshRate() != appliedPocketRefreshHz) {
+                            applyAutoTdpRegulation(pkg, boundConfig)
+                        }
                         stepAutoTdp(policies, telemetry, fps)
                         holdSessionGovernor(policies)
                         checkGameChange()
@@ -3013,6 +3017,7 @@ class ForegroundAppMonitorService : Service() {
         // Snap to this device's valid options so a legacy 45/0, an Odin value carried onto an 8 Gen 2, or
         // a saved 90/120 on the Thor (dual-internal ⇒ AutoTDP is 60-only) can't slip through.
         val panelRates = refreshRateController.effectivePanelRates()
+        appliedPocketRefreshHz = if (refreshRateController.refreshManagedByPocketPlus) panelRates.singleOrNull() else null
         val grid = PerAppConfig.fpsTargetsFor(soc, panelRates)
         // The bar offers exactly what the session will honor (never construct it here just for this).
         if (quickAccessLazy.isInitialized()) quickAccess.updateFpsOptions(grid)
@@ -3064,7 +3069,7 @@ class ForegroundAppMonitorService : Service() {
             // Screen-2-adjacent preferred-mode write. Session-scoped on purpose: [appliedRefreshHz] is
             // cleared when the session ends, so every session start writes for real (a cross-session
             // cache would silently skip a needed write after the vendor QS tile moved the panel).
-            if (hz != appliedRefreshHz) {
+            if (!refreshRateController.refreshManagedByPocketPlus && hz != appliedRefreshHz) {
                 refreshRateController.setRate(hz)
                 appliedRefreshHz = hz
             }
@@ -3172,6 +3177,7 @@ class ForegroundAppMonitorService : Service() {
 
     /** The panel rate PULSE applied in the CURRENT AutoTDP session; null between sessions. */
     private var appliedRefreshHz: Int? = null
+    private var appliedPocketRefreshHz: Int? = null
 
     /** The fps cap sent in the CURRENT AutoTDP session (FrameLimiter.CLEARED = cleared); null between sessions. */
     private var appliedCapFps: Int? = null
@@ -4252,7 +4258,8 @@ class ForegroundAppMonitorService : Service() {
     private suspend fun snapshotCurrentState(config: PerAppConfig) {
         if (keepUnrestoredSnapshot()) return
         val settings = container.settingsStorage.settings.first()
-        val priorPeak = if (config.refreshRateHz != null) refreshRateController.readPeak() else null
+        val storesRefresh = config.refreshRateHz != null && !refreshRateController.refreshManagedByPocketPlus
+        val priorPeak = if (storesRefresh) refreshRateController.readPeak() else null
         container.perAppConfigStorage.persistRestoreState(
             PerAppRestoreState(
                 values = snapshotClockValues(settings, config.packageName),
@@ -4260,7 +4267,7 @@ class ForegroundAppMonitorService : Service() {
                 activeTierLabel = settings.activeTierLabel,
                 fanMode = if (config.fanMode != null) fanController.readMode() else null,
                 refreshRateHz = priorPeak,
-                refreshWasUnset = config.refreshRateHz != null && priorPeak == null && refreshRateController.peakSettingUnset(),
+                refreshWasUnset = storesRefresh && priorPeak == null && refreshRateController.peakSettingUnset(),
                 // Tiers/Custom re-assert a governor on apply, so capture it to restore on exit.
                 governor = ensurePolicies().firstOrNull { !it.isGpu }?.let { governorController.readGovernor(it) },
             ),
@@ -4312,7 +4319,7 @@ class ForegroundAppMonitorService : Service() {
             fanController.setMode(mode)
             parts += "Fan ${FanController.labelFor(mode)}"
         }
-        config.refreshRateHz?.let { saved ->
+        config.refreshRateHz?.takeUnless { refreshRateController.refreshManagedByPocketPlus }?.let { saved ->
             // A profile saved by an older build may hold 90 Hz, which no supported panel has: apply the real
             // mode it maps to, never a rate outside the panel's mode list.
             val hz = com.kei.pulse.model.RefreshRatePlan.snapSaved(saved, refreshRateController.effectivePanelRates()) ?: saved

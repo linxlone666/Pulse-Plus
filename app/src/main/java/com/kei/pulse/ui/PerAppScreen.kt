@@ -76,6 +76,7 @@ fun PerAppScreen(
     refreshRateOptions: List<Int> = emptyList(),
     /** Every real panel mode (not tile-bounded) — lets the dialog keep a saved rate the tile hides now. */
     refreshRateModes: List<Int> = emptyList(),
+    refreshManagedByPocketPlus: Boolean = false,
     defaultFpsTarget: Int,
     defaultAggressivePark: Boolean,
     onSaveConfig: (PerAppConfig) -> Unit,
@@ -186,6 +187,7 @@ fun PerAppScreen(
                         items(sorted, key = { it.packageName }) { app ->
                             val rowConfig = configsByPackage[app.packageName]
                             PerAppRow(
+                                refreshManagedByPocketPlus = refreshManagedByPocketPlus,
                                 app = app,
                                 config = rowConfig,
                                 profiles = profiles,
@@ -214,6 +216,7 @@ fun PerAppScreen(
             fpsOptions = fpsOptions,
             refreshRateOptions = refreshRateOptions,
             refreshRateModes = refreshRateModes,
+            refreshManagedByPocketPlus = refreshManagedByPocketPlus,
             defaultFpsTarget = defaultFpsTarget,
             defaultAggressivePark = defaultAggressivePark,
             existingOverlay = overlayOverrides[app.packageName],
@@ -232,7 +235,11 @@ fun PerAppScreen(
     }
 }
 
-private fun bindingSummary(config: PerAppConfig?, profiles: List<PerformanceProfile>): String {
+private fun bindingSummary(
+    config: PerAppConfig?,
+    profiles: List<PerformanceProfile>,
+    refreshManagedByPocketPlus: Boolean,
+): String {
     if (config == null) return "Not configured"
     val parts = mutableListOf<String>()
     when {
@@ -245,7 +252,9 @@ private fun bindingSummary(config: PerAppConfig?, profiles: List<PerformanceProf
     }
     config.fanMode?.let { parts += "Fan ${FanController.labelFor(it)}" }
     // Refresh rate only matters for non-AutoTDP bindings (AutoTDP forces max).
-    if (!PerAppConfig.isAuto(config.profileBinding)) config.refreshRateHz?.let { parts += "${it}Hz" }
+    if (!refreshManagedByPocketPlus && !PerAppConfig.isAuto(config.profileBinding)) {
+        config.refreshRateHz?.let { parts += "${it}Hz" }
+    }
     return if (parts.isEmpty()) "Not configured" else parts.joinToString(" · ")
 }
 
@@ -259,6 +268,7 @@ private fun formatRuntime(capacityWh: Float, watts: Float): String {
 
 @Composable
 private fun PerAppRow(
+    refreshManagedByPocketPlus: Boolean,
     app: InstalledApp,
     config: PerAppConfig?,
     profiles: List<PerformanceProfile>,
@@ -304,7 +314,7 @@ private fun PerAppRow(
                     maxLines = 1,
                 )
                 Text(
-                    text = bindingSummary(config, profiles),
+                    text = bindingSummary(config, profiles, refreshManagedByPocketPlus),
                     // Past 1.3 its text stops growing: "AutoTDP 60 fps · Park" was cut in Cyberpunk at 1.5.
                     style = MaterialTheme.typography.bodySmall.scaled(com.kei.pulse.ui.v2.cappedTextScale()),
                     color = if (configured) accent else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -358,6 +368,7 @@ private fun PerAppConfigDialog(
     fpsOptions: List<Int>,
     refreshRateOptions: List<Int>,
     refreshRateModes: List<Int>,
+    refreshManagedByPocketPlus: Boolean,
     defaultFpsTarget: Int,
     defaultAggressivePark: Boolean,
     existingOverlay: Boolean?,
@@ -465,6 +476,9 @@ private fun PerAppConfigDialog(
                             DialogChip(b.label, bias == b) { bias = b }
                         }
                     }
+                } else if (refreshManagedByPocketPlus) {
+                    DialogGroupLabel("REFRESH RATE")
+                    Text("Managed in Pocket+ Quick Actions → Device", style = MaterialTheme.typography.bodySmall)
                 } else {
                     DialogGroupLabel("REFRESH RATE")
                     FlowRow(
@@ -520,7 +534,7 @@ private fun PerAppConfigDialog(
                         appLabel = app.label,
                         profileBinding = profileBinding,
                         fanMode = fanMode,
-                        refreshRateHz = refreshRate,
+                        refreshRateHz = if (refreshManagedByPocketPlus) existing?.refreshRateHz else refreshRate,
                         fpsTarget = fpsTarget,
                         aggressivePark = aggressivePark,
                         bias = bias,

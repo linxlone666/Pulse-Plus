@@ -24,6 +24,7 @@
          launcher package (a system home app has no LAUNCHER category, so without this it's invisible under
          package visibility and the global default mistakes the home screen for a tunable app + draws the OSD). -->
     <queries>
+        <package android:name="app.pocketoverlay" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

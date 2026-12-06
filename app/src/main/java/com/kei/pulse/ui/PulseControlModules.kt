@@ -359,9 +359,14 @@ fun RefreshRateModule(
     modifier: Modifier = Modifier,
     /** The panel's real modes (`TunerViewModel.refreshRateOptions`). */
     options: List<Int> = emptyList(),
+    managedByPocketPlus: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         PulseSectionLabel("REFRESH RATE${current?.let { " · ${it}HZ" } ?: ""}")
+        if (managedByPocketPlus) {
+            Text("Managed in Pocket+ Quick Actions → Device", style = MaterialTheme.typography.bodySmall)
+            return@Column
+        }
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

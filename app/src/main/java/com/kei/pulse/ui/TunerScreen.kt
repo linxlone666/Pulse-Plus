@@ -142,6 +142,7 @@ fun MainTunerScreen(
     onSelectGovernor: (GovernorOption) -> Unit,
     onSelectRefreshRate: (Int) -> Unit,
     refreshRateOptions: List<Int> = emptyList(),
+    refreshManagedByPocketPlus: Boolean = false,
     onSelectGpuFloor: (Int) -> Unit,
     cpuFloorPercent: Int,
     onSelectCpuFloor: (Int) -> Unit,
@@ -366,7 +367,12 @@ fun MainTunerScreen(
                         if (!autoTdpEnabled) {
                             PCard(spacing = 14.dp) {
                                 GovernorModule(current = governor, onSelect = onSelectGovernor)
-                                RefreshRateModule(current = refreshRate, onSelect = onSelectRefreshRate, options = refreshRateOptions)
+                                RefreshRateModule(
+                                    current = refreshRate,
+                                    onSelect = onSelectRefreshRate,
+                                    options = refreshRateOptions,
+                                    managedByPocketPlus = refreshManagedByPocketPlus,
+                                )
                                 ResolutionModule(
                                     native = nativeDisplay,
                                     currentScale = resolutionScale,

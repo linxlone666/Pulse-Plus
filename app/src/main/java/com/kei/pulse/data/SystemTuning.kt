@@ -1,7 +1,9 @@
 package com.kei.pulse.data
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
+import android.provider.Settings
 import android.view.Display
 import com.kei.pulse.model.CpuPolicyInfo
 import com.kei.pulse.model.DeviceProfiles
@@ -116,8 +118,27 @@ data class GovernorOption(val label: String, val candidates: List<String>)
  * as single-display.
  */
 class RefreshRateController(context: Context? = null) {
-    private val displayManager =
-        context?.applicationContext?.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+    private val appContext = context?.applicationContext
+    private val displayManager = appContext?.getSystemService(DisplayManager::class.java)
+
+    val refreshManagedByPocketPlus: Boolean by lazy {
+        "Retroid Pocket 6".equals(android.os.Build.MODEL, ignoreCase = true) &&
+            appContext?.packageManager?.let { packages ->
+                try {
+                    packages.getApplicationInfo("app.pocketoverlay", 0).enabled
+                } catch (_: PackageManager.NameNotFoundException) {
+                    false
+                }
+            } == true
+    }
+
+    fun pocketPlusRefreshRate(): Int? {
+        if (!refreshManagedByPocketPlus) return null
+        val peak = appContext?.contentResolver?.let { resolver ->
+            Settings.System.getFloat(resolver, "peak_refresh_rate", 0f).roundToInt()
+        }
+        return peak?.takeIf { it in panelRatesLive() } ?: mainMode()?.refreshRate?.roundToInt()
+    }
 
     /**
      * True only for a device with a SECOND BUILT-IN panel (the Thor) — never for a docked external TV.
@@ -203,11 +224,14 @@ class RefreshRateController(context: Context? = null) {
      * Pass [allowRootRead] = false when calling from the main thread (see [readTileCeilingHz]). Single-panel
      * devices never take the root path at all, so the flag is a no-op there.
      */
-    fun effectivePanelRates(allowRootRead: Boolean = true): List<Int> = RefreshRatePlan.effectiveRates(
-        panelRatesLive(),
-        dualInternalDisplay,
-        if (dualInternalDisplay) readTileCeilingHz(allowRootRead) else null,
-    )
+    fun effectivePanelRates(allowRootRead: Boolean = true): List<Int> {
+        if (refreshManagedByPocketPlus) return listOfNotNull(pocketPlusRefreshRate())
+        return RefreshRatePlan.effectiveRates(
+            panelRatesLive(),
+            dualInternalDisplay,
+            if (dualInternalDisplay) readTileCeilingHz(allowRootRead) else null,
+        )
+    }
 
     /** True for the Thor's dual-built-in-panel topology — the Thor-only gates (the AutoTDP 60-only clamp)
      *  key off THIS, never the SoC (`QCS8550` can't tell the Thor from the RP6). */
@@ -227,7 +251,7 @@ class RefreshRateController(context: Context? = null) {
      * is snapped onto a real mode first — never written as-is.
      */
     fun restoreCaptured(hz: Int) {
-        if (dualInternalDisplay) return // dual-internal hands back by CLEARING the preference, never a rate
+        if (refreshManagedByPocketPlus || dualInternalDisplay) return // dual-internal hands back by CLEARING the preference, never a rate
         if (hz == RefreshRatePlan.UNSET_HZ) {
             RootSupport.runRootCommand(RefreshRatePlan.UNSET_COMMAND)
             com.kei.pulse.data.PulseLog.i("PulseRefresh", "restore — refresh setting was never set; PULSE's write deleted")
@@ -237,6 +261,7 @@ class RefreshRateController(context: Context? = null) {
     }
 
     fun setRate(hz: Int): Boolean {
+        if (refreshManagedByPocketPlus) return false
         val mode = if (dualInternalDisplay) mainMode() else null
         val cmd = RefreshRatePlan.setRateCommand(
             dualInternalDisplay,
