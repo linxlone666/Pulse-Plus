@@ -649,7 +649,8 @@ class PerformanceRepository(
         }
     }
 
-    suspend fun applySleepProfile(profileId: String): Result<ApplyOutcome> {
+    suspend fun applySleepProfile(profileId: String, stillAsleep: () -> Boolean): Result<ApplyOutcome?> {
+        if (!stillAsleep()) return Result.success(null)
         if (!rootCommandRunner.isAvailable) {
             return Result.failure(IllegalStateException("PServer not available"))
         }
@@ -659,11 +660,18 @@ class PerformanceRepository(
         }
         val sleepProfile = state.displayProfiles.firstOrNull { profile -> profile.id == profileId }
             ?: return Result.failure(IllegalStateException("Sleep profile is unavailable"))
-        val currentValues = detector.readCurrentMaxValues(state.policies)
-        profileStorage.persistSleepRestoreState(
-            values = currentValues,
-            profileId = state.activeDisplayProfileId ?: state.lastAppliedDisplayProfileId,
-        )
+        val needsSnapshot = profileStorage.sleepRestoreValues.first().isEmpty()
+        if (!stillAsleep()) return Result.success(null)
+        if (needsSnapshot) {
+            profileStorage.persistSleepRestoreState(
+                values = state.actualValues,
+                profileId = state.activeDisplayProfileId ?: state.lastAppliedDisplayProfileId,
+            )
+        }
+        if (!stillAsleep()) {
+            if (needsSnapshot) profileStorage.clearSleepRestoreState()
+            return Result.success(null)
+        }
         return applyValuesInternal(
             policies = state.policies,
             selectedValues = sleepProfile.maxFrequencies,

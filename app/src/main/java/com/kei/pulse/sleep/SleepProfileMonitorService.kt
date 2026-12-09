@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -99,13 +100,20 @@ class SleepProfileMonitorService : Service() {
     }
 
     private fun applySleepProfile() {
+        val powerManager = getSystemService<PowerManager>() ?: return
         serviceScope.launch {
             transitionMutex.withLock {
                 val settings = container.settingsStorage.settings.first()
                 val profileId = settings.sleepProfileId
                 if (!settings.sleepProfileEnabled || profileId == null) return@withLock
-                runCatching { container.repository.applySleepProfile(profileId).getOrThrow() }.fold(
-                    onSuccess = { PulseLog.i(TAG, "sleep apply profile=$profileId verified=${it.verificationPassed}") },
+                runCatching {
+                    container.repository.applySleepProfile(profileId) { !powerManager.isInteractive }.getOrThrow()
+                }.fold(
+                    onSuccess = { outcome ->
+                        if (outcome != null) {
+                            PulseLog.i(TAG, "sleep apply profile=$profileId verified=${outcome.verificationPassed}")
+                        }
+                    },
                     onFailure = { PulseLog.e(TAG, "sleep apply profile=$profileId FAILED", it) },
                 )
             }

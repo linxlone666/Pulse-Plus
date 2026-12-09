@@ -35,8 +35,8 @@ android {
         applicationId = "app.pocketoverlay.pulse"
         minSdk = 31
         targetSdk = 34
-        versionCode = 317
-        versionName = "2.0.4"
+        versionCode = 318
+        versionName = "2.0.4-plus.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
